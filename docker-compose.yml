@@ -1,0 +1,39 @@
+services:
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  oss-mcp:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      OSS_BACKEND_TYPE: minio
+      OSS_ENDPOINT: minio:9000
+      OSS_ACCESS_KEY: minioadmin
+      OSS_SECRET_KEY: minioadmin
+      OSS_SECURE: "false"
+      OSS_JWT_PUBLIC_KEY_PATH: /app/keys/public.pem
+      OSS_HOST: "0.0.0.0"
+      OSS_PORT: "8000"
+    volumes:
+      - ./keys:/app/keys:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+
+volumes:
+  minio_data:
